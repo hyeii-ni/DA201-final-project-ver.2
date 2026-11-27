@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>English Learner Autocomplete (C++ Trie)</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f4f6f9;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 80px;
+            margin: 0;
+        }
+        .container {
+            width: 100%;
+            max-width: 560px;
+            background: white;
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+        }
+        h1 {
+            margin: 0 0 8px 0;
+            font-size: 24px;
+            color: #1a202c;
+            text-align: center;
+        }
+        p.subtitle {
+            margin: 0 0 24px 0;
+            font-size: 14px;
+            color: #718096;
+            text-align: center;
+        }
+        .search-box {
+            width: 100%;
+            padding: 14px 18px;
+            font-size: 18px;
+            border: 2px solid #cbd5e0;
+            border-radius: 10px;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .search-box:focus {
+            border-color: #3182ce;
+        }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #718096;
+            margin-top: 10px;
+            padding: 0 4px;
+        }
+        .results-list {
+            list-style: none;
+            padding: 0;
+            margin: 16px 0 0 0;
+        }
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 1px solid #edf2f7;
+            transition: background 0.15s;
+        }
+        .result-item:hover {
+            background-color: #ebf8ff;
+            border-radius: 8px;
+        }
+        .rank {
+            font-weight: bold;
+            color: #3182ce;
+            margin-right: 12px;
+            width: 24px;
+            display: inline-block;
+        }
+        .word-text {
+            font-size: 17px;
+            color: #2d3748;
+        }
+        .prefix-highlight {
+            font-weight: bold;
+            color: #2b6cb0;
+        }
+        .freq-badge {
+            background-color: #edf2f7;
+            color: #4a5568;
+            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+        .empty-msg {
+            text-align: center;
+            color: #a0aec0;
+            padding: 24px 0;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Smart English Autocomplete</h1>
+    <p class="subtitle">Powered by C++ Trie + DFS + Min-Heap (Top 10 by Frequency)</p>
+
+    <input type="text" id="searchInput" class="search-box" placeholder="Type a prefix (e.g., app, com, pro)..." autocomplete="off">
+
+    <div class="status-bar">
+        <span id="matchCount">Ready to search</span>
+        <span id="searchTime"></span>
+    </div>
+
+    <ul id="resultsList" class="results-list">
+        <li class="empty-msg">Start typing English letters above to see suggestions.</li>
+    </ul>
+</div>
+
+<script>
+    const searchInput = document.getElementById('searchInput');
+    const resultsList = document.getElementById('resultsList');
+    const matchCount = document.getElementById('matchCount');
+    const searchTime = document.getElementById('searchTime');
+
+    // 검색창에 글자를 입력할 때마다 C++ 서버에 요청을 보냄
+    searchInput.addEventListener('input', async function() {
+        const query = searchInput.value.trim();
+
+        if (query === '') {
+            resultsList.innerHTML = '<li class="empty-msg">Start typing English letters above to see suggestions.</li>';
+            matchCount.textContent = 'Ready to search';
+            searchTime.textContent = '';
+            return;
+        }
+
+        try {
+            // C++ 백엔드의 /search 경로로 입력값 전송
+            const response = await fetch('/search?q=' + encodeURIComponent(query));
+            const data = await response.json();
+
+            searchTime.textContent = 'C++ Trie Search Time: ' + data.time_ms.toFixed(4) + ' ms';
+
+            if (data.results.length === 0) {
+                matchCount.textContent = '0 suggestions found';
+                resultsList.innerHTML = '<li class="empty-msg">No matching words found for "' + query + '"</li>';
+                return;
+            }
+
+            matchCount.textContent = 'Showing Top ' + data.results.length + ' suggestions';
+            resultsList.innerHTML = '';
+
+            const lowerQuery = query.toLowerCase();
+
+            data.results.forEach((item, index) => {
+                const li = document.createElement('li');
+                li.className = 'result-item';
+
+                // 입력한 앞글자(prefix) 부분만 파랗게 강조
+                const prefixPart = item.word.slice(0, lowerQuery.length);
+                const restPart = item.word.slice(lowerQuery.length);
+
+                li.innerHTML = `
+                    <div>
+                        <span class="rank">${index + 1}</span>
+                        <span class="word-text"><span class="prefix-highlight">${prefixPart}</span>${restPart}</span>
+                    </div>
+                    <span class="freq-badge">Freq: ${item.freq.toLocaleString()}</span>
+                `;
+                resultsList.appendChild(li);
+            });
+        } catch (err) {
+            console.error(err);
+        }
+    });
+</script>
+
+</body>
+</html>
